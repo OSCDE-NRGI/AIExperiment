@@ -1,0 +1,257 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 13px;
+  color: #222;
+  background: #f4f4f1;
+}
+
+button,
+.file-button,
+select {
+  font: inherit;
+  padding: 5px 10px;
+  border: 1px solid #ccc;
+  background: #fff;
+  border-radius: 6px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+button:hover:not(:disabled),
+.file-button:hover {
+  border-color: #2f80ed;
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+button.active {
+  background: #2f80ed;
+  border-color: #2f80ed;
+  color: #fff;
+}
+
+button.danger {
+  color: #c0392b;
+}
+
+kbd {
+  font-size: 10px;
+  opacity: 0.6;
+  margin-left: auto;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 12px;
+  background: #fff;
+  border-bottom: 1px solid #ddd;
+  flex-wrap: wrap;
+}
+
+.topbar .group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.logo {
+  font-size: 15px;
+}
+
+.project-name {
+  font: inherit;
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  width: 160px;
+}
+
+.project-name:hover,
+.project-name:focus {
+  border-color: #ccc;
+}
+
+.main {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.sidebar,
+.inspector {
+  width: 220px;
+  padding: 10px;
+  overflow-y: auto;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sidebar {
+  border-right: 1px solid #ddd;
+}
+
+.inspector {
+  border-left: 1px solid #ddd;
+}
+
+h3 {
+  margin: 8px 0 2px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #777;
+}
+
+.tool-grid,
+.catalog,
+.presets {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.catalog {
+  padding: 4px 0 8px;
+}
+
+summary {
+  cursor: pointer;
+  padding: 4px 0;
+  font-weight: 600;
+}
+
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  display: inline-block;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: 80px 1fr auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.field input {
+  font: inherit;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+
+.field input[type='color'] {
+  padding: 0;
+  height: 26px;
+}
+
+.field em {
+  font-style: normal;
+  color: #888;
+}
+
+.muted {
+  color: #888;
+  font-size: 12px;
+}
+
+.workspace {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.floor-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 6px 8px;
+  border-bottom: 1px solid #ddd;
+  background: #fafafa;
+}
+
+.views {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.editor2d,
+.viewer3d {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.views.split .viewer3d {
+  border-left: 1px solid #ddd;
+}
+
+.scalebar {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  background: rgba(255, 255, 255, 0.85);
+  padding: 4px 6px;
+  border-radius: 4px;
+}
+
+.scalebar div {
+  height: 6px;
+  border: 1.5px solid #333;
+  border-top: none;
+}
+
+.hint {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(30, 30, 30, 0.75);
+  color: #fff;
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 12px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.viewer-toggle {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: rgba(255, 255, 255, 0.85);
+  padding: 4px 8px;
+  border-radius: 4px;
+}
