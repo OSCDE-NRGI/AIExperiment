@@ -1,9 +1,10 @@
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as THREE from 'three';
-import { Canvas } from '@react-three/fiber';
-import { OrbitControls, Sky } from '@react-three/drei';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { OrbitControls, PointerLockControls, Sky } from '@react-three/drei';
 import { catalogEntry } from '../catalog';
-import { dist } from '../geometry';
+import { blockedAt } from '../floorOps';
+import { centroid, dist, polygonArea } from '../geometry';
 import { useStore } from '../store';
 import type { Area, Floor, Item, Opening, Wall } from '../types';
 
@@ -171,18 +172,26 @@ export default function Viewer3D() {
   const floorId = useStore((s) => s.floorId);
   const all = useStore((s) => s.show3dAllFloors);
   const toggle = useStore((s) => s.toggle3dAllFloors);
+  const walk = useStore((s) => s.walking);
+  const setWalk = useStore((s) => s.setWalking);
+  const [locked, setLocked] = useState(false);
+  useEffect(() => () => setWalk(false), [setWalk]);
 
   const current = project.floors.find((f) => f.id === floorId)!;
   const floors = all ? project.floors.filter((f) => f.elevation <= current.elevation) : [current];
 
-  // Centre the camera on the content of the current floor.
-  const target = useMemo(() => {
+  // Centre of the current floor's content. Keyed on the bounds so ordinary edits don't move the camera.
+  const bounds = useMemo(() => {
     const pts = [...current.walls.flatMap((w) => [w.a, w.b]), ...current.areas.flatMap((a) => a.points)];
-    if (!pts.length) return new THREE.Vector3(0, 0, 0);
+    if (!pts.length) return { x: 0, y: 0, key: 'empty' };
     const xs = pts.map((p) => p.x);
     const ys = pts.map((p) => p.y);
-    return new THREE.Vector3(((Math.min(...xs) + Math.max(...xs)) / 2) * M, current.elevation * M, ((Math.min(...ys) + Math.max(...ys)) / 2) * M);
+    const x = (Math.min(...xs) + Math.max(...xs)) / 2;
+    const y = (Math.min(...ys) + Math.max(...ys)) / 2;
+    return { x, y, key: `${current.id}:${current.background?.assetId ?? ''}:${current.walls.length > 0}` };
   }, [current]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const target = useMemo(() => new THREE.Vector3(bounds.x * M, current.elevation * M, bounds.y * M), [bounds.key]);
 
   return (
     <div className="viewer3d">
@@ -206,11 +215,95 @@ export default function Viewer3D() {
         {floors.map((f) => (
           <FloorMesh key={f.id} floor={f} />
         ))}
-        <OrbitControls target={target} makeDefault maxPolarAngle={Math.PI / 2 - 0.02} />
+        {walk ? (
+          <>
+            <PointerLockControls makeDefault onLock={() => setLocked(true)} onUnlock={() => setLocked(false)} />
+            <Walker floor={current} start={bounds} />
+          </>
+        ) : (
+          <>
+            <OrbitControls target={target} makeDefault maxPolarAngle={Math.PI / 2 - 0.02} />
+            <CameraFollow target={target} />
+          </>
+        )}
       </Canvas>
-      <label className="viewer-toggle">
-        <input type="checkbox" checked={all} onChange={toggle} /> Show floors below
-      </label>
+      <div className="viewer-toggle">
+        <label>
+          <input type="checkbox" checked={all} onChange={toggle} /> Show floors below
+        </label>
+        <button className={walk ? 'active' : ''} onClick={() => setWalk(!walk)}>
+          {walk ? 'Exit walk' : 'Walk'}
+        </button>
+      </div>
+      {walk && !locked && (
+        <div className="walk-hint">Click the 3D view to look around. W A S D / arrows to walk, Shift to run, Esc to release the mouse.</div>
+      )}
     </div>
   );
+}
+
+const EYE_HEIGHT = 1650; // mm
+
+/** Moves the orbit camera along when the floor's content centre moves (import, floor switch, exit walk). */
+function CameraFollow({ target }: { target: THREE.Vector3 }) {
+  const camera = useThree((s) => s.camera);
+  useEffect(() => {
+    camera.position.set(target.x + 10, target.y + 12, target.z + 14);
+    camera.lookAt(target);
+  }, [camera, target]);
+  return null;
+}
+
+/** First-person movement at eye height on the current floor, with wall collision. */
+function Walker({ floor, start }: { floor: Floor; start: { x: number; y: number } }) {
+  const camera = useThree((s) => s.camera);
+  const keys = useRef(new Set<string>());
+  const floorRef = useRef(floor);
+  floorRef.current = floor;
+
+  useEffect(() => {
+    // Start in the middle of the largest room, or the centre of the plan.
+    const rooms = [...floor.areas.filter((a) => a.kind === 'room')].sort((a, b) => polygonArea(b.points) - polygonArea(a.points));
+    const s = rooms.length ? centroid(rooms[0].points) : start;
+    camera.position.set(s.x * M, (floor.elevation + EYE_HEIGHT) * M, s.y * M);
+    camera.rotation.set(0, 0, 0);
+    const down = (e: KeyboardEvent) => keys.current.add(e.code);
+    const up = (e: KeyboardEvent) => keys.current.delete(e.code);
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+    };
+    // Only reposition when walk mode starts or the floor changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [floor.id]);
+
+  useFrame((_, dt) => {
+    const k = keys.current;
+    const fwd = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
+    const side = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
+    const f = floorRef.current;
+    camera.position.y = (f.elevation + EYE_HEIGHT) * M;
+    if (!fwd && !side) return;
+
+    const dir = new THREE.Vector3();
+    camera.getWorldDirection(dir);
+    dir.y = 0;
+    dir.normalize();
+    const right = new THREE.Vector3(-dir.z, 0, dir.x);
+    const move = dir.multiplyScalar(fwd).add(right.multiplyScalar(side)).normalize();
+    const speed = (k.has('ShiftLeft') || k.has('ShiftRight') ? 3.5 : 1.4) * Math.min(dt, 0.1); // m per frame
+    const cur = { x: camera.position.x / M, y: camera.position.z / M };
+    const stuck = blockedAt(cur, f);
+    // Try each axis separately so you slide along walls instead of stopping.
+    const nx = { x: cur.x + (move.x * speed) / M, y: cur.y };
+    if (stuck || !blockedAt(nx, f)) cur.x = nx.x;
+    const nz = { x: cur.x, y: cur.y + (move.z * speed) / M };
+    if (stuck || !blockedAt(nz, f)) cur.y = nz.y;
+    camera.position.x = cur.x * M;
+    camera.position.z = cur.y * M;
+  });
+
+  return null;
 }

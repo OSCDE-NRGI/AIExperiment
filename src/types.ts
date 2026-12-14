@@ -53,7 +53,8 @@ export interface Item {
 }
 
 export interface Background {
-  dataUrl: string;
+  /** Image blob id in the asset store (IndexedDB). */
+  assetId: string;
   x: number;
   y: number;
   /** Millimetres per image pixel. */
@@ -73,15 +74,23 @@ export interface Floor {
   items: Item[];
 }
 
+export const PROJECT_VERSION = 2;
+
 export interface Project {
-  version: 1;
+  version: typeof PROJECT_VERSION;
   name: string;
   floors: Floor[];
 }
 
-export type Selection =
-  | { kind: 'wall' | 'opening' | 'area' | 'item'; id: string }
-  | null;
+export type SelKind = 'wall' | 'opening' | 'area' | 'item' | 'background';
+
+export interface SelRef {
+  kind: SelKind;
+  id: string;
+}
+
+/** Everything currently selected on the active floor. Empty = nothing selected. */
+export type Selection = SelRef[];
 
 export type Tool =
   | { kind: 'select' }
