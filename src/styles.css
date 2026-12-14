@@ -255,3 +255,115 @@ summary {
   padding: 4px 8px;
   border-radius: 4px;
 }
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+}
+
+.modal {
+  background: #fff;
+  border-radius: 10px;
+  padding: 16px 20px;
+  max-width: 96vw;
+  max-height: 94vh;
+  overflow: auto;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+}
+
+.modal header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.modal h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.import-pick {
+  width: 520px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 0;
+}
+
+.import-pick progress {
+  width: 100%;
+}
+
+.import-review {
+  display: flex;
+  gap: 16px;
+  padding-top: 10px;
+}
+
+.import-review canvas {
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  align-self: flex-start;
+}
+
+.import-side {
+  width: 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.import-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
+.error {
+  color: #c0392b;
+}
+
+.file-button.primary {
+  background: #2f80ed;
+  color: #fff;
+  border-color: #2f80ed;
+  align-self: flex-start;
+}
+
+.viewer-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.walk-hint {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(30, 30, 30, 0.75);
+  color: #fff;
+  padding: 6px 12px;
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+.fit-button {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+}

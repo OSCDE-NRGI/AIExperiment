@@ -1,10 +1,12 @@
 import { useEffect } from 'react';
 import Editor2D, { stageHandle } from './components/Editor2D';
+import ImportWizard from './components/ImportWizard';
 import Inspector from './components/Inspector';
 import Sidebar, { TOOL_SHORTCUTS } from './components/Sidebar';
 import Viewer3D from './components/Viewer3D';
+import { copySelection, pasteClipboard } from './clipboard';
+import { exportProjectFile, importProjectFile } from './projectFile';
 import { newFloor, newProject, useStore, type ViewMode } from './store';
-import type { Project } from './types';
 
 function download(name: string, url: string) {
   const a = document.createElement('a');
@@ -14,25 +16,20 @@ function download(name: string, url: string) {
 }
 
 function TopBar() {
-  const { project, update, setProject, undo, redo, past, future, view, setView, gridStep, setGridStep } = useStore();
+  const { project, update, setProject, undo, redo, past, future, view, setView, gridStep, setGridStep, setImportOpen } = useStore();
 
-  const save = () => {
-    const blob = new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    download(`${project.name || 'home'}.home.json`, url);
-    URL.revokeObjectURL(url);
+  const save = async () => {
+    const url = URL.createObjectURL(await exportProjectFile(project));
+    download(`${project.name || 'home'}.home`, url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  const open = (file: File) => {
-    file.text().then((t) => {
-      try {
-        const p = JSON.parse(t) as Project;
-        if (p.version !== 1 || !Array.isArray(p.floors) || !p.floors.length) throw new Error();
-        setProject(p);
-      } catch {
-        alert('This file is not a valid Home Designer project.');
-      }
-    });
+  const open = async (file: File) => {
+    try {
+      setProject(await importProjectFile(file));
+    } catch (e) {
+      alert(`This file is not a valid Home Designer project.\n${e}`);
+    }
   };
 
   const exportPng = () => {
@@ -48,10 +45,11 @@ function TopBar() {
         <button onClick={() => confirm('Start a new project? Unsaved changes are lost.') && setProject(newProject())}>New</button>
         <label className="file-button">
           Open…
-          <input type="file" accept=".json" hidden onChange={(e) => e.target.files?.[0] && open(e.target.files[0])} />
+          <input type="file" accept=".home,.json" hidden onChange={(e) => e.target.files?.[0] && open(e.target.files[0])} />
         </label>
         <button onClick={save}>Save</button>
         <button onClick={exportPng}>Export PNG</button>
+        <button onClick={() => setImportOpen(true)}>Import floorplan…</button>
       </div>
       <div className="group">
         <button onClick={undo} disabled={!past.length} title="Ctrl+Z">Undo</button>
@@ -113,14 +111,33 @@ function FloorTabs() {
 
 export default function App() {
   const view = useStore((s) => s.view);
+  const importOpen = useStore((s) => s.importOpen);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
+      if (document.pointerLockElement || useStore.getState().walking) {
+        // Walking in 3D: movement keys belong to the walker; Esc leaves walk mode.
+        if (e.key === 'Escape' && !document.pointerLockElement) useStore.getState().setWalking(false);
+        return;
+      }
       if (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA') return;
       const s = useStore.getState();
+      if (s.importOpen) return;
       const k = e.key.toLowerCase();
-      if ((e.ctrlKey || e.metaKey) && k === 'z') {
+      if ((e.ctrlKey || e.metaKey) && k === 'a') {
+        e.preventDefault();
+        s.selectAll();
+      } else if (k.startsWith('arrow') && s.selection.length && s.tool.kind === 'select') {
+        e.preventDefault();
+        const step = e.shiftKey ? 100 : 10;
+        const d = { arrowleft: [-step, 0], arrowright: [step, 0], arrowup: [0, -step], arrowdown: [0, step] }[k];
+        if (d) s.moveSelection(d[0], d[1]);
+      } else if ((e.ctrlKey || e.metaKey) && k === 'c') {
+        copySelection();
+      } else if ((e.ctrlKey || e.metaKey) && k === 'v') {
+        pasteClipboard();
+      } else if ((e.ctrlKey || e.metaKey) && k === 'z') {
         e.preventDefault();
         if (e.shiftKey) s.redo();
         else s.undo();
@@ -132,6 +149,8 @@ export default function App() {
       } else if (k === 'escape') {
         if (s.tool.kind !== 'select') s.setTool({ kind: 'select' });
         else s.select(null);
+      } else if (k === 'f' && !e.ctrlKey && !e.metaKey) {
+        s.requestFit();
       } else if (!e.ctrlKey && !e.metaKey && !e.altKey && TOOL_SHORTCUTS[k]) {
         s.setTool(TOOL_SHORTCUTS[k]);
       }
@@ -154,6 +173,7 @@ export default function App() {
         </div>
         <Inspector />
       </div>
+      {importOpen && <ImportWizard />}
     </div>
   );
 }
